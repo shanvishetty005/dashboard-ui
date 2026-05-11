@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #121212;
+  font-family: Arial, sans-serif;
+}
+
+/*  DatePicker Base */
+.react-datepicker {
+  background-color: #1e293b !important;
+  border: 1px solid #334155 !important;
+}
+
+/*  Header */
+.react-datepicker__header {
+  background-color: #0f172a !important;
+  border-bottom: 1px solid #334155 !important;
+  color: white !important;
+}
+
+/*  Month + Year title */
+.react-datepicker__current-month {
+  color: white !important;
+  font-weight: 600 !important;
+}
+
+/*  Month text */
+.react-datepicker__month-text {
+  color: white !important;
+}
+
+/*  Month hover */
+.react-datepicker__month-text:hover {
+  background-color: #3b82f6 !important;
+  color: white !important;
+}
+
+/*  FIX YEAR VISIBILITY (MAIN ISSUE) */
+.react-datepicker__year-read-view,
+.react-datepicker__year-read-view--down-arrow,
+.react-datepicker__year-dropdown-container {
+  color: white !important;
+}
+
+/*FIX YEAR TEXT */
+.react-datepicker__year-text {
+  color: white !important;
+}
+
+/*  YEAR HOVER */
+.react-datepicker__year-text:hover {
+  background-color: #3b82f6 !important;
+  color: white !important;
+}
+
+/* NAV ARROWS */
+.react-datepicker__navigation-icon::before {
+  border-color: white !important;
+}
+
+/*POPUP ABOVE EVERYTHING */
+.react-datepicker-popper {
+  z-index: 9999 !important;
+}
