@@ -1,74 +1,129 @@
 import Plot from "react-plotly.js";
 
-function PriceChart({ data, type = "line" }) {
-  const safeData = Array.isArray(data) ? data : [];
+function PriceChart({
+  data,
+  type = "line",
+  darkMode,
+}) {
 
-  // 🔹 Aggregate data by minute (avg price)
+  const safeData = Array.isArray(data)
+    ? data
+    : [];
+
+  // AGGREGATE DATA
   const processData = (data) => {
+
     const map = {};
 
     data.forEach((d) => {
-      const time = new Date(d.time).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
 
-      if (!map[time]) map[time] = [];
+      const time = new Date(d.time)
+        .toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+
+      if (!map[time]) {
+        map[time] = [];
+      }
 
       map[time].push(d.price);
+
     });
 
     return Object.keys(map).map((time) => ({
+
       time,
+
       price:
-        map[time].reduce((a, b) => a + b, 0) / map[time].length,
+        map[time].reduce(
+          (a, b) => a + b,
+          0
+        ) / map[time].length,
+
     }));
   };
 
-  const processed = processData(safeData);
+  const processed =
+    processData(safeData);
 
-  const x = processed.map((d) => d.time);
-  const y = processed.map((d) => d.price);
+  const x = processed.map(
+    (d) => d.time
+  );
 
-  // 🔥 Dynamic config based on type
+  const y = processed.map(
+    (d) => d.price
+  );
+
+  // DYNAMIC CHART CONFIG
   const getChartConfig = () => {
+
     switch (type) {
+
       case "scatter":
+
         return {
           x,
           y,
+
           type: "scatter",
+
           mode: "markers",
+
           marker: {
-            color: "#3b82f6",
-            size: 6,
+            color: darkMode
+              ? "#3b82f6"
+              : "#2563eb",
+
+            size: 7,
           },
         };
 
       case "area":
+
         return {
           x,
           y,
+
           type: "scatter",
+
           mode: "lines",
+
           fill: "tozeroy",
+
+          fillcolor: darkMode
+            ? "rgba(59,130,246,0.15)"
+            : "rgba(37,99,235,0.12)",
+
           line: {
-            color: "#3b82f6",
+            color: darkMode
+              ? "#3b82f6"
+              : "#2563eb",
+
             width: 3,
+
             shape: "linear",
           },
         };
 
       case "line":
       default:
+
         return {
           x,
           y,
+
           type: "scatter",
+
           mode: "lines",
+
           line: {
-            color: "#3b82f6",
+            color: darkMode
+              ? "#3b82f6"
+              : "#2563eb",
+
             width: 3,
+
             shape: "linear",
           },
         };
@@ -76,51 +131,194 @@ function PriceChart({ data, type = "line" }) {
   };
 
   return (
-    <div className="bg-gray-900 p-4 rounded-xl shadow-md w-full">
-      {/* Title */}
-      <h2 className="text-lg font-semibold text-gray-300 mb-4">
-        Price Trend
-      </h2>
 
+    <div
+      className={`
+        w-full
+        p-5
+        rounded-2xl
+        border
+        shadow-lg
+        transition-all
+        duration-300
+
+        ${
+          darkMode
+            ? `
+              bg-[#071028]
+              border-cyan-500/10
+            `
+            : `
+              bg-white
+              border-slate-200
+            `
+        }
+      `}
+    >
+
+      {/* TITLE */}
+      <div className="mb-4">
+
+        <h2
+          className={`
+            text-xl
+            font-semibold
+
+            ${
+              darkMode
+                ? "text-white"
+                : "text-slate-900"
+            }
+          `}
+        >
+          Price Trend
+        </h2>
+
+        <p
+          className={`
+            text-sm
+            mt-1
+
+            ${
+              darkMode
+                ? "text-slate-400"
+                : "text-slate-500"
+            }
+          `}
+        >
+          Real-time stock price visualization
+        </p>
+
+      </div>
+
+      {/* CHART */}
       <Plot
+
+        useResizeHandler={true}
+
         data={[
           {
             ...getChartConfig(),
+
             hovertemplate:
-              "<b>%{x}</b><br>Price: ₹%{y:.2f}<extra></extra>",
+              "<b>%{x}</b><br>" +
+              "Price: ₹%{y:.2f}<extra></extra>",
           },
         ]}
+
         layout={{
+
           autosize: true,
-          margin: { l: 40, r: 20, t: 10, b: 40 },
+
+          margin: {
+            l: 40,
+            r: 20,
+            t: 10,
+            b: 40,
+          },
+
           paper_bgcolor: "transparent",
+
           plot_bgcolor: "transparent",
+
           font: {
-            color: "#cbd5f5",
+            color: darkMode
+              ? "#cbd5e1"
+              : "#334155",
           },
+
+          hovermode: "closest",
+
           xaxis: {
+
             title: "Time",
+
             showgrid: false,
+
             zeroline: false,
-            color: "#94a3b8",
+
+            color: darkMode
+              ? "#94a3b8"
+              : "#475569",
+
+            tickfont: {
+              color: darkMode
+                ? "#94a3b8"
+                : "#475569",
+            },
+
+            linecolor: darkMode
+              ? "rgba(255,255,255,0.08)"
+              : "rgba(0,0,0,0.15)",
           },
+
           yaxis: {
+
             title: "Price",
-            gridcolor: "#1e293b",
+
+            showgrid: true,
+
+            gridcolor: darkMode
+              ? "rgba(255,255,255,0.05)"
+              : "rgba(0,0,0,0.08)",
+
             zeroline: false,
-            color: "#94a3b8",
+
+            color: darkMode
+              ? "#94a3b8"
+              : "#475569",
+
+            tickfont: {
+              color: darkMode
+                ? "#94a3b8"
+                : "#475569",
+            },
+          },
+
+          hoverlabel: {
+
+            bgcolor: darkMode
+              ? "#0f172a"
+              : "#ffffff",
+
+            bordercolor: darkMode
+              ? "#334155"
+              : "#cbd5e1",
+
+            font: {
+              color: darkMode
+                ? "#ffffff"
+                : "#0f172a",
+            },
           },
         }}
+
         config={{
           displayModeBar: false,
           responsive: true,
         }}
-        style={{ width: "100%", height: "300px" }}
+
+        style={{
+          width: "100%",
+          height: "320px",
+        }}
       />
 
-      {/* Empty state */}
+      {/* EMPTY STATE */}
       {safeData.length === 0 && (
-        <p className="text-gray-500 text-sm mt-2">
+
+        <p
+          className={`
+            text-sm
+            mt-3
+
+            ${
+              darkMode
+                ? "text-slate-500"
+                : "text-slate-400"
+            }
+          `}
+        >
           No data available for selected month
         </p>
       )}

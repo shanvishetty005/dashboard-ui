@@ -1,126 +1,316 @@
 import Plot from "react-plotly.js";
 
-function VolumeChart({ data, type = "bar" }) {
-  const safeData = Array.isArray(data) ? data : [];
+function VolumeChart({
+  data,
+  type = "bar",
+  darkMode,
+}) {
 
-  // 🔹 Aggregate volume per minute
+  const safeData = Array.isArray(data)
+    ? data
+    : [];
+
+  // AGGREGATE VOLUME
   const processVolume = (data) => {
+
     const map = {};
 
     data.forEach((d) => {
-      const time = new Date(d.time).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
 
-      if (!map[time]) map[time] = 0;
+      const time = new Date(d.time)
+        .toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+
+      if (!map[time]) {
+        map[time] = 0;
+      }
 
       map[time] += d.volume;
+
     });
 
     return Object.keys(map).map((time) => ({
+
       time,
+
       volume: map[time],
+
     }));
   };
 
-  const processed = processVolume(safeData);
+  const processed =
+    processVolume(safeData);
 
-  const x = processed.map((d) => d.time);
-  const y = processed.map((d) => d.volume);
+  const x = processed.map(
+    (d) => d.time
+  );
 
-  // 🔥 Dynamic chart config
+  const y = processed.map(
+    (d) => d.volume
+  );
+
+  // DYNAMIC CONFIG
   const getChartConfig = () => {
+
     switch (type) {
+
       case "area":
+
         return {
           x,
           y,
+
           type: "scatter",
+
           mode: "lines",
+
           fill: "tozeroy",
+
+          fillcolor: darkMode
+            ? "rgba(245,158,11,0.15)"
+            : "rgba(245,158,11,0.12)",
+
           line: {
-            color: "#f59e0b",
+            color: darkMode
+              ? "#f59e0b"
+              : "#d97706",
+
             width: 3,
           },
         };
 
       case "scatter":
+
         return {
           x,
           y,
+
           type: "scatter",
+
           mode: "markers",
+
           marker: {
-            color: "#f59e0b",
-            size: 6,
+            color: darkMode
+              ? "#f59e0b"
+              : "#d97706",
+
+            size: 7,
           },
         };
 
       case "bar":
       default:
+
         return {
           x,
           y,
+
           type: "bar",
+
           marker: {
-            color: "#f59e0b",
-            opacity: 0.85,
+            color: darkMode
+              ? "rgba(245,158,11,0.85)"
+              : "rgba(217,119,6,0.75)",
           },
         };
     }
   };
 
   return (
-    <div className="bg-gray-900 p-4 rounded-xl shadow-md w-full">
-      {/* Dynamic Title */}
-      <h2 className="text-lg font-semibold text-gray-300 mb-4">
-        {type === "area"
-          ? "Volume Area"
-          : type === "scatter"
-          ? "Volume Scatter"
-          : "Volume Trend"}
-      </h2>
 
+    <div
+      className={`
+        w-full
+        p-5
+        rounded-2xl
+        border
+        shadow-lg
+        transition-all
+        duration-300
+
+        ${
+          darkMode
+            ? `
+              bg-[#071028]
+              border-cyan-500/10
+            `
+            : `
+              bg-white
+              border-slate-200
+            `
+        }
+      `}
+    >
+
+      {/* HEADER */}
+      <div className="mb-4">
+
+        <h2
+          className={`
+            text-xl
+            font-semibold
+
+            ${
+              darkMode
+                ? "text-white"
+                : "text-slate-900"
+            }
+          `}
+        >
+          {type === "area"
+            ? "Volume Area"
+            : type === "scatter"
+            ? "Volume Scatter"
+            : "Volume Trend"}
+        </h2>
+
+        <p
+          className={`
+            text-sm
+            mt-1
+
+            ${
+              darkMode
+                ? "text-slate-400"
+                : "text-slate-500"
+            }
+          `}
+        >
+          Real-time market volume analytics
+        </p>
+
+      </div>
+
+      {/* CHART */}
       <Plot
+
+        useResizeHandler={true}
+
         data={[
           {
             ...getChartConfig(),
+
             hovertemplate:
-              "<b>%{x}</b><br>Volume: %{y}<extra></extra>",
+              "<b>%{x}</b><br>" +
+              "Volume: %{y}<extra></extra>",
           },
         ]}
+
         layout={{
+
           autosize: true,
-          margin: { l: 40, r: 20, t: 10, b: 40 },
+
+          margin: {
+            l: 40,
+            r: 20,
+            t: 10,
+            b: 40,
+          },
+
           paper_bgcolor: "transparent",
+
           plot_bgcolor: "transparent",
+
           font: {
-            color: "#cbd5f5",
+            color: darkMode
+              ? "#cbd5e1"
+              : "#334155",
           },
+
+          hovermode: "closest",
+
           xaxis: {
+
             title: "Time",
+
             showgrid: false,
+
             zeroline: false,
-            color: "#94a3b8",
+
+            color: darkMode
+              ? "#94a3b8"
+              : "#475569",
+
+            tickfont: {
+              color: darkMode
+                ? "#94a3b8"
+                : "#475569",
+            },
+
+            linecolor: darkMode
+              ? "rgba(255,255,255,0.08)"
+              : "rgba(0,0,0,0.15)",
           },
+
           yaxis: {
+
             title: "Volume",
-            gridcolor: "#1e293b",
+
+            showgrid: true,
+
+            gridcolor: darkMode
+              ? "rgba(255,255,255,0.05)"
+              : "rgba(0,0,0,0.08)",
+
             zeroline: false,
-            color: "#94a3b8",
+
+            color: darkMode
+              ? "#94a3b8"
+              : "#475569",
+
+            tickfont: {
+              color: darkMode
+                ? "#94a3b8"
+                : "#475569",
+            },
+          },
+
+          hoverlabel: {
+
+            bgcolor: darkMode
+              ? "#0f172a"
+              : "#ffffff",
+
+            bordercolor: darkMode
+              ? "#334155"
+              : "#cbd5e1",
+
+            font: {
+              color: darkMode
+                ? "#ffffff"
+                : "#0f172a",
+            },
           },
         }}
+
         config={{
           displayModeBar: false,
           responsive: true,
         }}
-        style={{ width: "100%", height: "300px" }}
+
+        style={{
+          width: "100%",
+          height: "320px",
+        }}
       />
 
-      {/* Empty state */}
+      {/* EMPTY STATE */}
       {safeData.length === 0 && (
-        <p className="text-gray-500 text-sm mt-2">
+
+        <p
+          className={`
+            text-sm
+            mt-3
+
+            ${
+              darkMode
+                ? "text-slate-500"
+                : "text-slate-400"
+            }
+          `}
+        >
           No data available for selected month
         </p>
       )}

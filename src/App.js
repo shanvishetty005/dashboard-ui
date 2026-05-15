@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
-
+import ChartWorkspace from "./components/workspace/ChartWorkspace";
+//import ChartWidget from "./components/workspace/ChartWidget";
+//import WidgetToolbar from "./components/workspace/WidgetToolbar";
 import {
   getPriceTrend,
   getVolumeTrend,
@@ -18,7 +20,7 @@ import VolumeChart from "./components/VolumeChart";
 import PieChart from "./components/PieChart";
 import Alert from "./pages/Alert";
 import Status from "./pages/Status";
-
+import Sidebar from "./components/Sidebar";
 import Plot from "react-plotly.js";
 
 function App() {
@@ -28,6 +30,8 @@ function App() {
   const [pieData, setPieData] = useState([]);
 
   const [alerts, setAlerts] = useState([]);
+  const [allSymbols, setAllSymbols] =
+  useState([]);
 
   const [symbol, setSymbol] = useState("");
   const [symbols, setSymbols] = useState([]);
@@ -48,9 +52,24 @@ function App() {
 
   const [activePage, setActivePage] = useState("visualization");
 
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [charts, setCharts] = useState([]);
+
+  const [darkMode, setDarkMode] = useState(true);
+
+
+
+  const [widgets, setWidgets] = useState([]);
+  const addWidget = (type) => {
+  setWidgets((prev) => [
+    ...prev,
+    {
+      id: Date.now(),
+      type,
+    },
+  ]);
+};
 
   // Responsive Sidebar
   useEffect(() => {
@@ -58,10 +77,10 @@ function App() {
     const handleResize = () => {
 
       if (window.innerWidth < 768) {
-        setIsSidebarOpen(false);
+        setSidebarOpen(false);
 
       } else {
-        setIsSidebarOpen(true);
+        setSidebarOpen(true);
       }
     };
 
@@ -250,8 +269,10 @@ Promise.all([
   };
 
   // Combined Chart
-const CombinedChart = ({ alerts }) => {
-
+const CombinedChart = ({
+  alerts,
+  darkMode,
+}) => {
   // ✅ GROUP DATA BY TIME
   const groupedData = {};
 
@@ -330,18 +351,53 @@ const CombinedChart = ({ alerts }) => {
 
   return (
 
-    <div className="bg-gray-900 p-6 rounded-2xl shadow-lg border border-slate-800">
+    <div
+  className={`
+    p-6
+    rounded-2xl
+    shadow-lg
+    border
+    transition-all
+    duration-300
+
+    ${
+      darkMode
+        ? "bg-[#071028] border-cyan-500/10"
+        : "bg-white border-slate-200"
+    }
+  `}
+>
 
       {/* HEADER */}
       <div className="flex justify-between items-center mb-6 flex-wrap gap-4">
 
         <div>
 
-          <h2 className="text-2xl font-semibold text-white">
+          <h2
+  className={`
+    text-2xl
+    font-semibold
+    ${
+      darkMode
+        ? "text-white"
+        : "text-slate-900"
+    }
+  `}
+>
             Market Overview
           </h2>
 
-          <p className="text-sm text-gray-400 mt-1">
+          <p
+  className={`
+    text-sm
+    mt-1
+    ${
+      darkMode
+        ? "text-slate-400"
+        : "text-slate-500"
+    }
+  `}
+>
             Price & volume analytics
           </p>
 
@@ -364,19 +420,7 @@ const CombinedChart = ({ alerts }) => {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-green-500" />
-            <span className="text-gray-300">
-              Spike
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-red-500" />
-            <span className="text-gray-300">
-              Drop
-            </span>
-          </div>
+  
 
         </div>
       </div>
@@ -568,98 +612,205 @@ const CombinedChart = ({ alerts }) => {
       return (
         <>
 
-          {/* HEADER */}
-          <div className="flex justify-between items-center mb-8">
+{/* HEADER */}
+<div
+  className="
+    flex
+    justify-between
+    items-start
+    flex-wrap
+    gap-4
+    mb-8
+  "
+>
 
-            <div>
+  {/* LEFT */}
+  <div>
 
-              <h1 className="text-3xl font-bold">
-                {symbol} Market Surveillance Dashboard
-              </h1>
+    <h1
+      className={`
+        text-3xl
+        font-bold
 
-              <p className="text-sm text-gray-400 mt-1">
-                Real-time anomaly monitoring & analytics
-              </p>
+        ${
+          darkMode
+            ? "text-white"
+            : "text-slate-900"
+        }
+      `}
+    >
+      Market Surveillance Dashboard
+    </h1>
 
-            </div>
+    <p
+      className={`
+        mt-1
+        text-sm
 
-            <div className="flex gap-4 items-center">
+        ${
+          darkMode
+            ? "text-slate-400"
+            : "text-slate-500"
+        }
+      `}
+    >
+      Real-time anomaly monitoring & analytics
+    </p>
 
-              {/* LIVE */}
-              <div className="flex items-center gap-2 mr-2">
+  </div>
 
-                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
+  {/* RIGHT CONTROLS */}
+  <div className="flex gap-3 items-center flex-wrap">
 
-                <span className="text-sm text-green-400">
-                  Live Monitoring
-                </span>
+    {/* LIVE STATUS */}
+    <div
+      className={`
+        px-4
+        py-2
+        rounded-xl
+        text-sm
+        font-medium
 
-              </div>
+        ${
+          darkMode
+            ? "bg-green-500/10 text-green-400 border border-green-500/20"
+            : "bg-green-100 text-green-700 border border-green-200"
+        }
+      `}
+    >
+      ● Live Monitoring
+    </div>
 
-              {/* SYMBOL */}
-              <select
-                value={symbol}
-                onChange={(e) =>
-                  setSymbol(e.target.value)
-                }
+    {/* DARK MODE */}
+    <button
+      onClick={() =>
+        setDarkMode(!darkMode)
+      }
 
-                className="
-                bg-gray-800
-                text-white
-                px-3
-                py-2
-                rounded-lg
-                border
-                border-slate-700
-                "
-              >
-                {symbols.length > 0 ? (
+      className={`
+        px-4
+        py-2
+        rounded-xl
+        border
+        text-sm
+        font-medium
+        transition-all
+        duration-300
 
-                  symbols.map((sym, i) => (
-                    <option key={i} value={sym}>
-                      {sym}
-                    </option>
-                  ))
+        ${
+          darkMode
+            ? `
+              bg-[#0f172a]
+              text-white
+              border-cyan-500/20
+              hover:bg-cyan-500/10
+            `
+            : `
+              bg-white
+              text-slate-900
+              border-slate-300
+              hover:bg-slate-100
+            `
+        }
+      `}
+    >
+      {darkMode ? "☀️ Light" : "🌙 Dark"}
+    </button>
 
-                ) : (
+    {/* SYMBOL */}
+    <select
+      value={symbol}
 
-                  <option>
-                    Loading...
-                  </option>
+      onChange={(e) =>
+        setSymbol(e.target.value)
+      }
 
-                )}
-              </select>
+      className={`
+        px-4
+        py-2
+        rounded-xl
+        border
+        outline-none
 
-              {/* DATE */}
-              <DatePicker
-                selected={selectedDate}
+        ${
+          darkMode
+            ? `
+              bg-[#0f172a]
+              text-white
+              border-cyan-500/10
+            `
+            : `
+              bg-white
+              text-slate-900
+              border-slate-300
+            `
+        }
+      `}
+    >
+      {symbols.length > 0 ? (
 
-                onChange={(date) =>
-                  setSelectedDate(date)
-                }
+        symbols.map((sym, i) => (
+          <option key={i} value={sym}>
+            {sym}
+          </option>
+        ))
 
-                dateFormat="MM/yyyy"
+      ) : (
 
-                showMonthYearPicker
+        <option>
+          Loading...
+        </option>
 
-                className="
-                bg-gray-800
-                text-white
-                px-4
-                py-2
-                rounded-lg
-                border
-                border-slate-700
-                w-40
-                "
-              />
-            </div>
-          </div>
+      )}
+    </select>
+
+    {/* DATE */}
+    <DatePicker
+      selected={selectedDate}
+
+      onChange={(date) =>
+        setSelectedDate(date)
+      }
+
+      dateFormat="MM/yyyy"
+
+      showMonthYearPicker
+
+      className={`
+        px-4
+        py-2
+        rounded-xl
+        border
+        outline-none
+        w-40
+
+        ${
+          darkMode
+            ? `
+              bg-[#0f172a]
+              text-white
+              border-cyan-500/10
+            `
+            : `
+              bg-white
+              text-slate-900
+              border-slate-300
+            `
+        }
+      `}
+    />
+
+  </div>
+
+</div>
 
           {/* KPI */}
           <KPIcards
 
             stockSummary={stockSummary}
+            priceData={priceData}
+            volumeData={volumeData}
+            darkMode={darkMode}
 
             spikeAlerts={
               alerts.filter(
@@ -678,139 +829,24 @@ const CombinedChart = ({ alerts }) => {
 
           {/* MARKET OVERVIEW */}
           <div className="mt-8">
-            <CombinedChart alerts={alerts} />
+            <CombinedChart 
+            alerts={alerts} 
+            darkMode={darkMode}/>
           </div>
 
-          {/* ANALYTICS */}
-          <div className="mt-10 mb-4">
 
-            <h2 className="text-xl font-semibold">
-              Custom Analytics Widgets
-            </h2>
 
-            <p className="text-sm text-gray-400 mt-1">
-              Add personalized visualizations
-            </p>
+  {/* WORKSPACE */}
+  <ChartWorkspace
+    widgets={widgets}
+    setWidgets={setWidgets}
+    priceData={priceData}
+    volumeData={volumeData}
+    tradeDistribution={pieData}
+    darkMode={darkMode}
+  />
 
-          </div>
 
-          {/* BUTTONS */}
-          <div className="flex gap-3 flex-wrap">
-
-            <button
-              onClick={() =>
-                addChart("price-line")
-              }
-
-              className="
-              bg-slate-800
-              hover:bg-slate-700
-              px-4
-              py-2
-              rounded-full
-              text-sm
-              transition-all
-              duration-300
-              "
-            >
-              + Price Line
-            </button>
-
-            <button
-              onClick={() =>
-                addChart("price-area")
-              }
-
-              className="
-              bg-slate-800
-              hover:bg-slate-700
-              px-4
-              py-2
-              rounded-full
-              text-sm
-              transition-all
-              duration-300
-              "
-            >
-              + Price Area
-            </button>
-
-            <button
-              onClick={() =>
-                addChart("price-scatter")
-              }
-
-              className="
-              bg-slate-800
-              hover:bg-slate-700
-              px-4
-              py-2
-              rounded-full
-              text-sm
-              transition-all
-              duration-300
-              "
-            >
-              + Price Scatter
-            </button>
-
-            <button
-              onClick={() =>
-                addChart("volume-bar")
-              }
-
-              className="
-              bg-slate-800
-              hover:bg-slate-700
-              px-4
-              py-2
-              rounded-full
-              text-sm
-              transition-all
-              duration-300
-              "
-            >
-              + Volume Bar
-            </button>
-
-            <button
-              onClick={() =>
-                addChart("volume-area")
-              }
-
-              className="
-              bg-slate-800
-              hover:bg-slate-700
-              px-4
-              py-2
-              rounded-full
-              text-sm
-              transition-all
-              duration-300
-              "
-            >
-              + Volume Area
-            </button>
-
-            <button
-              onClick={() =>
-                addChart("pie")
-              }
-
-              className="
-              bg-slate-800
-              hover:bg-slate-700
-              px-4
-              py-2
-              rounded-full
-              text-sm
-              transition-all
-              duration-300
-              "
-            >
-              + Trade Distribution
-            </button>
-          </div>
 
           {/* GRID */}
           <div className="mt-6 grid md:grid-cols-2 gap-6">
@@ -843,9 +879,30 @@ const CombinedChart = ({ alerts }) => {
                   ✕
                 </button>
 
-                <div className="bg-gray-900 p-4 rounded-2xl shadow-lg">
-                  {renderChart(chart)}
-                </div>
+                <div
+  className={`
+    p-4
+    rounded-2xl
+    shadow-lg
+    border
+    transition-all
+    duration-300
+
+    ${
+      darkMode
+        ? `
+          bg-[#071028]
+          border-cyan-500/10
+        `
+        : `
+          bg-white
+          border-slate-200
+        `
+    }
+  `}
+>
+  {renderChart(chart)}
+</div>
 
               </div>
             ))}
@@ -853,127 +910,98 @@ const CombinedChart = ({ alerts }) => {
 
           {/* EMPTY */}
           {priceData.length === 0 && (
-            <p className="text-gray-400 mt-6">
-              No market data available
-            </p>
-          )}
+  <p
+    className={`
+      mt-6
+      text-sm
+
+      ${
+        darkMode
+          ? "text-slate-400"
+          : "text-slate-500"
+      }
+    `}
+  >
+    No market data available
+  </p>
+)}
         </>
       );
     }
 
     if (activePage === "status") {
-      return <Status />;
+      return <Status 
+      darkMode={darkMode}
+      setDarkMode={setDarkMode}/>;
     }
 
     if (activePage === "alert") {
-      return <Alert />;
+      return <Alert
+      darkMode={darkMode}
+      setDarkMode={setDarkMode} />;
     }
   };
 
-  return (
-    <div className="flex bg-[#0f172a] text-white min-h-screen">
+return (
+  <div
+  className={`
+    flex
+    min-h-screen
+    transition-all
+    duration-500
 
-      {/* SIDEBAR */}
-      <div
-        className={`
-        bg-[#1e293b]
-        transition-all
-        duration-300
-        ${isSidebarOpen ? "w-56 p-6" : "w-16 p-3"}
-        `}
-      >
+    ${
+      darkMode
+        ? "bg-[#020817] text-white"
+        : "bg-[#f1f5f9] text-slate-900"
+    }
+  `}
+>
 
-        {/* TOP */}
-        <div className="flex items-center justify-between mb-8">
+    <Sidebar
+  setActivePage={setActivePage}
+  open={sidebarOpen}
+  setOpen={setSidebarOpen}
+/>
 
-          <h2
-            className={`
-            text-xl
-            font-bold
-            ${!isSidebarOpen && "hidden"}
-            `}
-          >
-            Dashboard
-          </h2>
+    {/* MAIN */}
+  <div
+  className={`
+    flex-1
+    transition-all
+    duration-300
+    ${sidebarOpen ? "ml-[240px]" : "ml-[80px]"}
+    p-4
+    md:p-6
+    overflow-auto
+    relative
+    min-h-screen
 
-          <button
-            onClick={() =>
-              setIsSidebarOpen(!isSidebarOpen)
-            }
+    ${
+      darkMode
+        ? "bg-[#020817] text-white"
+        : "bg-slate-100 text-slate-900"
+    }
+  `}
+>
 
-            className="
-            bg-slate-700
-            px-2
-            py-1
-            rounded
-            hover:bg-slate-600
-            "
-          >
-            ☰
-          </button>
-        </div>
+  {/* BACKGROUND GLOWS */}
 
-        {/* NAVIGATION */}
-        <ul className="space-y-4">
+{darkMode && (
+  <>
+    <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-cyan-500/10 blur-[140px] rounded-full pointer-events-none" />
 
-          <li
-            onClick={() =>
-              setActivePage("visualization")
-            }
+    <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-blue-500/10 blur-[140px] rounded-full pointer-events-none" />
+  </>
+)}
 
-            className="
-            cursor-pointer
-            hover:text-blue-400
-            transition
-            "
-          >
-            {isSidebarOpen
-              ? "Market Monitoring"
-              : "📊"}
-          </li>
 
-          <li
-            onClick={() =>
-              setActivePage("status")
-            }
 
-            className="
-            cursor-pointer
-            hover:text-blue-400
-            transition
-            "
-          >
-            {isSidebarOpen
-              ? "System Status"
-              : "📈"}
-          </li>
-
-          <li
-            onClick={() =>
-              setActivePage("alert")
-            }
-
-            className="
-            cursor-pointer
-            hover:text-blue-400
-            transition
-            "
-          >
-            {isSidebarOpen
-              ? "Alerts Engine"
-              : "🚨"}
-          </li>
-
-        </ul>
-      </div>
-
-      {/* MAIN */}
-      <div className="flex-1 p-4 md:p-6 overflow-auto">
-        {renderPage()}
-      </div>
-
+      {renderPage()}
     </div>
-  );
+
+  </div>
+);
 }
 
 export default App;

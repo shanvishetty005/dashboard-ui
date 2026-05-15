@@ -1,5 +1,5 @@
-const BASE_URL = "http://192.168.29.148:8080/api";
-
+// const BASE_URL = "http://192.168.29.182:8080/api";
+const BASE_URL = "http://localhost:8080/api";
 // =========================================
 // SAFE FETCH
 // =========================================
@@ -227,14 +227,24 @@ export const getAlertsToday = async (
   };
 };
 
+// =========================================
 // LATEST ALERTS
+// =========================================
+
 export const getLatestAlerts = async (
-  symbol
+  type = ""
 ) => {
 
-  const data = await safeFetch(
-    `${BASE_URL}/latest-alerts?symbol=${symbol}`
-  );
+  let url =
+    `${BASE_URL}/latest-alerts`;
+
+  // FILTER BY ALERT TYPE
+  if (type) {
+
+    url += `?type=${type}`;
+  }
+
+  const data = await safeFetch(url);
 
   return data || [];
 };
@@ -258,6 +268,32 @@ export const getAlertTypeCount = async (
 };
 
 
+
+// =========================================
+// VOLUME SPIKE ALERTS
+// =========================================
+
+export const getVolumeSpikeAlerts = async (
+  symbol
+) => {
+
+  let url =
+    `${BASE_URL}/volume-spike-alerts`;
+
+  // Optional symbol filter
+  if (symbol) {
+    url += `?symbol=${symbol}`;
+  }
+
+  const data = await safeFetch(url);
+
+  return data || {
+    volumeSpikeAlerts: 0
+  };
+};
+
+
+
 // =========================================
 // CONFIG
 // =========================================
@@ -278,7 +314,7 @@ export const updateConfig = async (
   try {
 
     const res = await fetch(
-      "http://192.168.29.251:8080/config",
+      "http://192.168.29.251:8080/updateConfig",
       {
 
         method: "POST",

@@ -3,6 +3,7 @@ import Plot from "react-plotly.js";
 function CombinedChart({
   priceData,
   volumeData,
+  darkMode,
 }) {
 
   // ✅ LIMIT DATA TO REDUCE CLUTTER
@@ -64,24 +65,58 @@ function CombinedChart({
 
   return (
     <div
-      className="
-      bg-gray-900
-      p-6
-      rounded-2xl
-      shadow-lg
-      border
-      border-slate-800
-      "
-    >
+  className={`
+    p-6
+    rounded-2xl
+    shadow-lg
+    border
+    transition-all
+    duration-300
+
+    ${
+      darkMode
+        ? `
+          bg-[#071028]
+          border-cyan-500/10
+        `
+        : `
+          bg-white
+          border-slate-200
+        `
+    }
+  `}
+>
 
       {/* HEADER */}
       <div className="mb-6">
 
-        <h2 className="text-2xl font-semibold text-white">
+        <h2
+  className={`
+    text-2xl
+    font-semibold
+
+    ${
+      darkMode
+        ? "text-white"
+        : "text-slate-900"
+    }
+  `}
+>
           Market Overview
         </h2>
 
-        <p className="text-sm text-gray-400 mt-1">
+        <p
+  className={`
+    text-sm
+    mt-1
+
+    ${
+      darkMode
+        ? "text-slate-400"
+        : "text-slate-500"
+    }
+  `}
+>
           Price & volume visualization
         </p>
 
@@ -107,10 +142,14 @@ function CombinedChart({
             name: "Price",
 
             line: {
-              color: "#3b82f6",
-              width: 3,
-              shape: "linear",
-            },
+  color: darkMode
+    ? "#3b82f6"
+    : "#2563eb",
+
+  width: 3,
+
+  shape: "linear",
+},
 
             
 
@@ -127,9 +166,10 @@ function CombinedChart({
             name: "Volume",
 
             marker: {
-              color: "#f59e0b",
-              opacity: 0.20,
-            },
+  color: darkMode
+    ? "rgba(245,158,11,0.25)"
+    : "rgba(245,158,11,0.45)",
+},
 
             
 
@@ -137,84 +177,127 @@ function CombinedChart({
           },
         ]}
 
-        layout={{
+       layout={{
 
-          autosize: true,
+  autosize: true,
 
-          margin: {
-            l: 40,
-            r: 40,
-            t: 20,
-            b: 40,
-          },
+  margin: {
+    l: 40,
+    r: 40,
+    t: 20,
+    b: 40,
+  },
 
-          paper_bgcolor: "transparent",
+  paper_bgcolor: "transparent",
 
-          plot_bgcolor: "transparent",
+  plot_bgcolor: "transparent",
 
-          font: {
-            color: "#cbd5f5",
-          },
+  font: {
+    color: darkMode
+      ? "#cbd5e1"
+      : "#334155",
+  },
 
-          showlegend: false,
+  showlegend: false,
 
-          hovermode:  "closest",
+  hovermode: "closest",
 
-          // ✅ X AXIS
-          xaxis: {
-            showgrid: false,
+  xaxis: {
 
-            zeroline: false,
+    showgrid: false,
 
-            color: "#94a3b8",
+    zeroline: false,
 
-            nticks: 5,
-          },
+    color: darkMode
+      ? "#94a3b8"
+      : "#475569",
 
-          // ✅ PRICE AXIS
-          yaxis: {
-            showgrid: true,
+    tickfont: {
+      color: darkMode
+        ? "#94a3b8"
+        : "#475569",
+    },
 
-            gridcolor:
-              "rgba(255,255,255,0.03)",
+    linecolor: darkMode
+      ? "rgba(255,255,255,0.08)"
+      : "rgba(0,0,0,0.15)",
 
-            zeroline: false,
+    nticks: 5,
+  },
 
-            color: "#94a3b8",
-          },
+  yaxis: {
 
-          // ✅ VOLUME AXIS
-          yaxis2: {
-            overlaying: "y",
+    showgrid: true,
 
-            side: "right",
+    gridcolor: darkMode
+      ? "rgba(255,255,255,0.05)"
+      : "rgba(0,0,0,0.08)",
 
-            showgrid: false,
+    zeroline: false,
 
-            color: "#94a3b8",
-          },
-        }}
+    color: darkMode
+      ? "#94a3b8"
+      : "#475569",
 
-        config={{
+    tickfont: {
+      color: darkMode
+        ? "#94a3b8"
+        : "#475569",
+    },
+  },
 
-          displayModeBar: false,
+  yaxis2: {
 
-          responsive: true,
+    overlaying: "y",
 
-          scrollZoom: false,
+    side: "right",
 
-          
-        }}
+    showgrid: false,
 
-        style={{
-          width: "100%",
-          height: "450px",
-        }}
+    color: darkMode
+      ? "#94a3b8"
+      : "#475569",
+
+    tickfont: {
+      color: darkMode
+        ? "#94a3b8"
+        : "#475569",
+    },
+  },
+
+  hoverlabel: {
+
+    bgcolor: darkMode
+      ? "#0f172a"
+      : "#ffffff",
+
+    bordercolor: darkMode
+      ? "#334155"
+      : "#cbd5e1",
+
+    font: {
+      color: darkMode
+        ? "#ffffff"
+        : "#0f172a",
+    },
+  },
+}}
       />
 
       {/* EMPTY STATE */}
       {safePrice.length === 0 && (
-        <p className="text-gray-500 text-sm mt-4">
+        <p
+  className={`
+    text-sm
+    mt-4
+
+    ${
+      darkMode
+        ? "text-slate-500"
+        : "text-slate-400"
+    }
+  `}
+>
           No market data available
         </p>
       )}
