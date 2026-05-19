@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 
 import ReactECharts from "echarts-for-react";
 
@@ -7,70 +7,39 @@ function CandlestickChart({
   darkMode,
 }) {
 
-  // =========================================
-  // SAFE DATA
-  // =========================================
-
   const safeData = Array.isArray(priceData)
     ? priceData
     : [];
 
-  // =========================================
-  // GENERATE PSEUDO OHLC
-  // =========================================
-
-  const grouped = {};
-
-  safeData.forEach((item) => {
-
-    if (!item?.time) return;
-
-    const time = new Date(
-      item.time
-    ).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
-    if (!grouped[time]) {
-      grouped[time] = [];
+  // priceData is already bucketed per-minute by `downsamplePrice` and each
+  // entry carries OHLC: { time, open, high, low, close, price }.
+  // Plot those directly. Fall back to the mean `price` if OHLC is missing
+  // (e.g. for raw / non-downsampled inputs).
+  const { categoryData, values } = useMemo(() => {
+    const cats = new Array(safeData.length);
+    const vals = new Array(safeData.length);
+    for (let i = 0; i < safeData.length; i++) {
+      const item = safeData[i];
+      if (!item?.time) {
+        cats[i] = "";
+        vals[i] = [0, 0, 0, 0];
+        continue;
+      }
+      const t = new Date(item.time).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      const fallback = Number(item.price) || 0;
+      const open = Number(item.open ?? fallback);
+      const close = Number(item.close ?? fallback);
+      const high = Number(item.high ?? Math.max(open, close));
+      const low = Number(item.low ?? Math.min(open, close));
+      cats[i] = t;
+      // ECharts candlestick order: [open, close, low, high]
+      vals[i] = [open, close, low, high];
     }
-
-    grouped[time].push(
-      Number(item.price || 0)
-    );
-  });
-
-  const categoryData = [];
-  const values = [];
-
-  Object.keys(grouped).forEach(
-    (time) => {
-
-      const prices =
-        grouped[time];
-
-      const open = prices[0];
-
-      const close =
-        prices[prices.length - 1];
-
-      const high =
-        Math.max(...prices);
-
-      const low =
-        Math.min(...prices);
-
-      categoryData.push(time);
-
-      values.push([
-        open,
-        close,
-        low,
-        high,
-      ]);
-    }
-  );
+    return { categoryData: cats, values: vals };
+  }, [safeData]);
 
   // =========================================
   // OPTION

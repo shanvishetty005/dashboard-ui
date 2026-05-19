@@ -13,14 +13,7 @@ import useMarketData
 from "../hooks/useMarketData";
 
 
-import {
-  getVolumeTrend,
-  getPriceTrend,
-  getTotalTrades,
-  getTotalVolume,
-  getLatestPrice,
-  getTradeDistribution,
-} from "../utils/api";
+
 
 const Dashboard = () => {
   const [symbol, setSymbol] = useState("AAPL");
@@ -31,53 +24,7 @@ const Dashboard = () => {
 
   useMarketData();
   
-  const [data, setData] = useState({
-    totalTrades: 0,
-    totalVolume: 0,
-    latestPrice: 0,
-  });
 
-  const [priceData, setPriceData] = useState([]);
-  const [volumeData, setVolumeData] = useState([]);
-  const [pieData, setPieData] = useState([]);
-
-  const [widgets, setWidgets] = useState([]);
-  
-  const loadData = async () => {
-    try {
-      const [
-        totalTrades,
-        totalVolume,
-        latestPrice,
-        volumeTrend,
-        priceTrend,
-        tradeDistribution,
-      ] = await Promise.all([
-        getTotalTrades(),
-        getTotalVolume(),
-        getLatestPrice(symbol),
-        getVolumeTrend(symbol, selectedDate),
-        getPriceTrend(symbol, selectedDate),
-        getTradeDistribution(),
-      ]);
-
-      setData({
-        totalTrades,
-        totalVolume,
-        latestPrice: latestPrice?.price || 0,
-      });
-
-      setVolumeData(volumeTrend || []);
-      setPriceData(priceTrend || []);
-      setPieData(tradeDistribution || []);
-    } catch (err) {
-      console.error("Dashboard Load Error:", err);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [symbol, selectedDate]);
 
   return (
     <div

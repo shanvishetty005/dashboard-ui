@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { memo } from "react";
 import { motion } from "framer-motion";
 
 // =========================================
@@ -28,9 +28,21 @@ const formatPercent = (n) => {
 };
 
 // Build smooth (Catmull-Rom → Bezier) sparkline path from numeric array
-const buildSparkline = (values, w = 120, h = 40) => {
-  const arr = (values || []).filter(
-    (v) => typeof v === "number" && !Number.isNaN(v)
+const buildSparkline = (
+  values,
+  w = 120,
+  h = 40
+) => {
+
+  const safeValues =
+    Array.isArray(values)
+      ? values
+      : [];
+
+  const arr = safeValues.filter(
+    (v) =>
+      typeof v === "number" &&
+      !Number.isNaN(v)
   );
   if (arr.length < 2) return { line: "", up: true };
 
@@ -70,12 +82,11 @@ function Card({
   trend,
   sparkValues,
 }) {
-  const parsedSpark =
-  typeof sparkValues === "string"
-    ? JSON.parse(sparkValues)
-    : sparkValues;
+const safeSpark = Array.isArray(sparkValues)
+  ? sparkValues.slice(-10)
+  : [];
 
-const { line } = buildSparkline(parsedSpark);
+const { line } = buildSparkline(safeSpark);
 
   // If no real spark data, fall back gracefully to flat path
   const hasSpark = !!line;
@@ -192,72 +203,111 @@ function KPIcards({
   dropAlerts = 0,
 }) {
 
-  // =========================================
-  // METRIC COMPUTATIONS (from polled data)
-  // =========================================
+// =========================================
+// METRIC COMPUTATIONS
+// =========================================
 
-  const metrics = useMemo(() => {
-    const prices = (priceData || [])
+const prices = Array.isArray(priceData)
+  ? priceData
       .map((p) => Number(p?.price))
-      .filter((n) => !Number.isNaN(n));
-    const volumes = (volumeData || [])
+      .filter((n) => !Number.isNaN(n))
+  : [];
+
+const volumes = Array.isArray(volumeData)
+  ? volumeData
       .map((v) => Number(v?.volume))
-      .filter((n) => !Number.isNaN(n));
+      .filter((n) => !Number.isNaN(n))
+  : [];
 
-    const ltp = Number(stockSummary?.ltp) || prices[prices.length - 1] || 0;
-    const high = Number(stockSummary?.high) || (prices.length ? Math.max(...prices) : 0);
-    const low = Number(stockSummary?.low) || (prices.length ? Math.min(...prices) : 0);
-    const volume = Number(stockSummary?.volume) || (volumes.length ? volumes[volumes.length - 1] : 0);
-    const totalTrades = Number(stockSummary?.totalTrades) || 0;
-    const apiChange = Number(stockSummary?.changePercent) || 0;
+const ltp =
+  Number(stockSummary?.ltp) ||
+  prices[prices.length - 1] ||
+  0;
 
-    // % from a baseline (first price of trend) to current LTP
-    const baselinePrice = prices[0];
-    const ltpDelta =
-      baselinePrice && baselinePrice !== 0
-        ? ((ltp - baselinePrice) / baselinePrice) * 100
-        : apiChange;
+// NOTE: avoid Math.max(...prices) / Math.min(...prices) — with realtime
+// ClickHouse data `prices` can hold tens of thousands of points and the
+// argument spread overflows the JS call stack ("Maximum call stack size
+// exceeded"). Use a single reduce pass instead.
+let computedHigh = -Infinity;
+let computedLow = Infinity;
+for (let i = 0; i < prices.length; i++) {
+  const p = prices[i];
+  if (p > computedHigh) computedHigh = p;
+  if (p < computedLow) computedLow = p;
+}
 
-    // % distance of high above LTP (proximity / headroom)
-    const highDelta =
-      ltp && ltp !== 0 ? ((high - ltp) / ltp) * 100 : 0;
+const high =
+  Number(stockSummary?.high) ||
+  (prices.length ? computedHigh : 0);
 
-    // % distance of low below LTP (downside reached)
-    const lowDelta =
-      ltp && ltp !== 0 ? ((low - ltp) / ltp) * 100 : 0;
+const low =
+  Number(stockSummary?.low) ||
+  (prices.length ? computedLow : 0);
 
-    // Volume momentum: latest tick vs previous tick
-    let volumeDelta = 0;
-    if (volumes.length >= 2) {
-      const prev = volumes[volumes.length - 2];
-      const curr = volumes[volumes.length - 1];
-      if (prev !== 0) volumeDelta = ((curr - prev) / prev) * 100;
-    }
+const volume =
+  Number(stockSummary?.volume) ||
+  (volumes.length ? volumes[volumes.length - 1] : 0);
 
-    // Trades pace: trades per data point in current trend window
-    let tradesDelta = 0;
-    if (totalTrades && prices.length > 0) {
-      const avgPerTick = totalTrades / Math.max(prices.length, 1);
-      // express as percentage of average vs nominal 100 trades/tick baseline
-      tradesDelta = ((avgPerTick - 100) / 100) * 100;
-    }
+const totalTrades =
+  Number(stockSummary?.totalTrades) || 0;
 
-    return {
-      ltp,
-      high,
-      low,
-      volume,
-      totalTrades,
-      apiChange,
-      ltpDelta,
-      highDelta,
-      lowDelta,
-      volumeDelta,
-      tradesDelta,
-      priceSpark: JSON.stringify(prices.slice(-30)),
-      volumeSpark: JSON.stringify(volumes.slice(-30)),
-    };
-  }, [stockSummary, priceData, volumeData]);
+const apiChange =
+  Number(stockSummary?.changePercent) || 0;
+
+// % from first price to current LTP
+const baselinePrice = prices[0];
+
+const ltpDelta =
+  baselinePrice && baselinePrice !== 0
+    ? ((ltp - baselinePrice) / baselinePrice) * 100
+    : apiChange;
+
+const highDelta =
+  ltp && ltp !== 0
+    ? ((high - ltp) / ltp) * 100
+    : 0;
+
+const lowDelta =
+  ltp && ltp !== 0
+    ? ((low - ltp) / ltp) * 100
+    : 0;
+
+let volumeDelta = 0;
+
+if (volumes.length >= 2) {
+  const prev = volumes[volumes.length - 2];
+  const curr = volumes[volumes.length - 1];
+
+  if (prev !== 0) {
+    volumeDelta = ((curr - prev) / prev) * 100;
+  }
+}
+
+let tradesDelta = 0;
+
+if (totalTrades && prices.length > 0) {
+  const avgPerTick =
+    totalTrades / Math.max(prices.length, 1);
+
+  tradesDelta =
+    ((avgPerTick - 100) / 100) * 100;
+}
+
+const metrics = {
+  ltp,
+  high,
+  low,
+  volume,
+  totalTrades,
+  apiChange,
+  ltpDelta,
+  highDelta,
+  lowDelta,
+  volumeDelta,
+  tradesDelta,
+  priceSpark: prices.slice(-10),
+  volumeSpark: volumes.slice(-10),
+};
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6 gap-5">

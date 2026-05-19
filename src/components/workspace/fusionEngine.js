@@ -260,8 +260,22 @@ export const fuseCharts = ({
     });
 
   // ==========================================
-  // CREATE MERGED CHART
+  // PICK FUSION TYPE BASED ON CATEGORIES
   // ==========================================
+  //   price + volume  -> combined-chart (price line + volume bars)
+  //   price + price   -> price-area
+  //   volume + volume -> volume-area
+  //   anything else   -> combined-chart (safe fallback)
+
+  const catA = chartA.category;
+  const catB = chartB.category;
+
+  let fusedType = "combined-chart";
+  if (catA === "price" && catB === "price") {
+    fusedType = "price-area";
+  } else if (catA === "volume" && catB === "volume") {
+    fusedType = "volume-area";
+  }
 
   const fusedChart = {
 
@@ -269,18 +283,14 @@ export const fuseCharts = ({
       "fusion-" +
       Date.now(),
 
-    type:
-      "combined-chart",
+    type: fusedType,
 
     title:
       `${chartA.title} + ${chartB.title}`,
 
     mergeable: false,
 
-    charts: [
-      chartA.type,
-      chartB.type,
-    ],
+    charts: [chartA.type, chartB.type],
 
     insights,
 

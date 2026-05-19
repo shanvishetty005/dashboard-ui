@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import Plot from "react-plotly.js";
 
 function PriceChart({
@@ -10,50 +11,31 @@ function PriceChart({
     ? data
     : [];
 
-  // AGGREGATE DATA
-  const processData = (data) => {
-
+  // Aggregate by minute. Memoized: with realtime data this would otherwise
+  // re-run on every parent re-render (every 5s) even when `data` did not
+  // change identity.
+  const { x, y } = useMemo(() => {
     const map = {};
-
-    data.forEach((d) => {
-
-      const time = new Date(d.time)
-        .toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-
-      if (!map[time]) {
-        map[time] = [];
-      }
-
-      map[time].push(d.price);
-
-    });
-
-    return Object.keys(map).map((time) => ({
-
-      time,
-
-      price:
-        map[time].reduce(
-          (a, b) => a + b,
-          0
-        ) / map[time].length,
-
-    }));
-  };
-
-  const processed =
-    processData(safeData);
-
-  const x = processed.map(
-    (d) => d.time
-  );
-
-  const y = processed.map(
-    (d) => d.price
-  );
+    for (let i = 0; i < safeData.length; i++) {
+      const d = safeData[i];
+      if (!d) continue;
+      const time = new Date(d.time).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      if (!map[time]) map[time] = { sum: 0, count: 0 };
+      map[time].sum += Number(d.price) || 0;
+      map[time].count += 1;
+    }
+    const keys = Object.keys(map);
+    const xs = new Array(keys.length);
+    const ys = new Array(keys.length);
+    for (let i = 0; i < keys.length; i++) {
+      xs[i] = keys[i];
+      ys[i] = map[keys[i]].sum / map[keys[i]].count;
+    }
+    return { x: xs, y: ys };
+  }, [safeData]);
 
   // DYNAMIC CHART CONFIG
   const getChartConfig = () => {
@@ -326,4 +308,4 @@ function PriceChart({
   );
 }
 
-export default PriceChart;
+export default memo(PriceChart);

@@ -1,4 +1,8 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
+import {
+  downsamplePrice,
+  downsampleVolume,
+} from "./utils/downsample";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import ChartWorkspace from "./components/workspace/ChartWorkspace";
@@ -20,6 +24,7 @@ import VolumeChart from "./components/VolumeChart";
 import PieChart from "./components/PieChart";
 import Alert from "./pages/Alert";
 import Status from "./pages/Status";
+import RulesUpload from "./pages/RulesUpload";
 import Sidebar from "./components/Sidebar";
 import Plot from "react-plotly.js";
 
@@ -120,9 +125,25 @@ function App() {
   }, []);
 
   // Fetch Dashboard Data
+  // Polling is gated on activePage so it does NOT keep firing 5 API calls
+  // every 5 s while the user is on Rules / Status / Alert pages. Each fetch
+  // setState used to cascade a full App re-render (which includes the
+  // entire visualization JSX tree), making non-visualization pages feel
+  // sluggish/stuck.
   useEffect(() => {
 
     if (!symbol) return;
+    if (activePage !== "visualization") return;
+
+    // Drop stale data immediately on symbol/date change so the user gets
+    // instant visual feedback (charts blank out) instead of staring at the
+    // previous symbol's data while the new fetch resolves.
+    setPriceData([]);
+    setVolumeData([]);
+    setPieData([]);
+    setAlerts([]);
+
+    let cancelled = false;
 
     const fetchData = () => {
 
@@ -130,61 +151,61 @@ function App() {
         formatMonth(selectedDate);
 
       // PRICE TREND
-      getPriceTrend(
-        symbol,
-        formattedMonth
-      ).then(setPriceData);
+      // Downsample at the source: with ~3000 tx/s the raw payload can be
+      // tens of thousands of points. Bucket per minute + cap so every
+      // chart downstream gets a small, stable-size dataset.
+      getPriceTrend(symbol, formattedMonth).then((d) => {
+        if (cancelled) return;
+        setPriceData(downsamplePrice(d));
+      });
 
       // VOLUME TREND
-      getVolumeTrend(
-        symbol,
-        formattedMonth
-      ).then(setVolumeData);
+      getVolumeTrend(symbol, formattedMonth).then((d) => {
+        if (cancelled) return;
+        setVolumeData(downsampleVolume(d));
+      });
 
       // PIE DATA
-      getTradeDistribution(symbol)
-        .then(setPieData);
+      getTradeDistribution(symbol).then((d) => {
+        if (cancelled) return;
+        setPieData(d);
+      });
 
       // STOCK SUMMARY
-Promise.all([
-  getStockSummary(symbol),
-  getTotalVolume(symbol),
-])
-
-.then(([summaryData, totalVolume]) => {
-
-  setStockSummary({
-
-    ...summaryData,
-
-    volume: totalVolume || 0,
-  });
-});
+      Promise.all([
+        getStockSummary(symbol),
+        getTotalVolume(symbol),
+      ]).then(([summaryData, totalVolume]) => {
+        if (cancelled) return;
+        setStockSummary({
+          ...summaryData,
+          volume: totalVolume || 0,
+        });
+      });
 
       // ALERTS
-      getLatestAlerts(symbol)
-        .then((data) => {
-
-          const alertData =
-            data?.data || data || [];
-
-          const filteredAlerts =
-            alertData.filter(
-              (a) => a.symbol === symbol
-            );
-
-          setAlerts(filteredAlerts);
-
-        });
+      // getLatestAlerts(type) filters by ALERT TYPE, not by symbol.
+      // Pass empty string to get ALL alerts, then filter by symbol client-side.
+      getLatestAlerts("").then((data) => {
+        if (cancelled) return;
+        const alertData = data?.data || data || [];
+        const filteredAlerts = alertData.filter(
+          (a) => a.symbol === symbol
+        );
+        setAlerts(filteredAlerts);
+      });
     };
 
     fetchData();
 
     const interval = setInterval(fetchData, 5000);
 
-    return () => clearInterval(interval);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
 
-  }, [symbol, selectedDate]);
+  }, [symbol, selectedDate, activePage]);
 
   // Add Widget
   const addChart = (type) => {
@@ -269,79 +290,58 @@ Promise.all([
   };
 
   // Combined Chart
+  // NOTE: this component is defined inside App for closure access to
+  // priceData/volumeData. The expensive per-minute aggregation below is
+  // wrapped in useMemo so it only re-runs when those arrays change
+  // (priceData/volumeData are already downsampled at fetch time, so this
+  // stays cheap). Same for the alert filtering.
 const CombinedChart = ({
   alerts,
   darkMode,
 }) => {
-  // ✅ GROUP DATA BY TIME
-  const groupedData = {};
+  // Aggregate price + volume per minute (memoized).
+  const { px, py, vy } = useMemo(() => {
+    const groupedData = {};
 
-  priceData.forEach((p, index) => {
-
-    const time = new Date(p.time)
-      .toLocaleTimeString([], {
+    priceData.forEach((p, index) => {
+      const time = new Date(p.time).toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
       });
 
-    if (!groupedData[time]) {
+      if (!groupedData[time]) {
+        groupedData[time] = { prices: [], volume: 0 };
+      }
 
-      groupedData[time] = {
-        prices: [],
-        volume: 0,
-      };
-    }
+      groupedData[time].prices.push(p.price);
 
-    groupedData[time].prices.push(
-      p.price
-    );
+      if (volumeData[index]) {
+        groupedData[time].volume += volumeData[index].volume || 0;
+      }
+    });
 
-    if (volumeData[index]) {
+    const processed = Object.keys(groupedData)
+      .slice(-12)
+      .map((time) => ({
+        time,
+        price:
+          groupedData[time].prices.reduce((a, b) => a + b, 0) /
+          groupedData[time].prices.length,
+        volume: groupedData[time].volume,
+      }));
 
-      groupedData[time].volume +=
-        volumeData[index].volume || 0;
-    }
-  });
+    return {
+      px: processed.map((d) => d.time),
+      py: processed.map((d) => Number(d.price.toFixed(2))),
+      vy: processed.map((d) => d.volume),
+    };
+  }, [priceData, volumeData]);
 
-  // ✅ FINAL CLEAN DATA
-  const processed = Object.keys(groupedData)
-    .slice(-12)
-    .map((time) => ({
-
-      time,
-
-      price:
-        groupedData[time].prices.reduce(
-          (a, b) => a + b,
-          0
-        ) /
-        groupedData[time].prices.length,
-
-      volume:
-        groupedData[time].volume,
-    }));
-
-  // AXIS
-  const px = processed.map(
-    (d) => d.time
-  );
-
-  const py = processed.map((d) =>
-    Number(d.price.toFixed(2))
-  );
-
-  const vy = processed.map(
-    (d) => d.volume
-  );
-
-  // ALERTS
-  const spikeAlerts = alerts.filter(
-    (a) => a.errorType === "SPIKE"
-  );
-
-  const dropAlerts = alerts.filter(
-    (a) => a.errorType === "DROP"
-  );
+  // ALERTS (memoized)
+  const { spikeAlerts, dropAlerts } = useMemo(() => ({
+    spikeAlerts: alerts.filter((a) => a.errorType === "SPIKE"),
+    dropAlerts: alerts.filter((a) => a.errorType === "DROP"),
+  }), [alerts]);
 
   const formatTime = (t) =>
     new Date(t).toLocaleTimeString([], {
@@ -829,9 +829,10 @@ const CombinedChart = ({
 
           {/* MARKET OVERVIEW */}
           <div className="mt-8">
-            <CombinedChart 
-            alerts={alerts} 
-            darkMode={darkMode}/>
+            <CombinedChart
+              alerts={alerts}
+              darkMode={darkMode}
+            />
           </div>
 
 
@@ -843,6 +844,8 @@ const CombinedChart = ({
     priceData={priceData}
     volumeData={volumeData}
     tradeDistribution={pieData}
+    alerts={alerts}
+    stockSummary={stockSummary}
     darkMode={darkMode}
   />
 
@@ -940,6 +943,11 @@ const CombinedChart = ({
       darkMode={darkMode}
       setDarkMode={setDarkMode} />;
     }
+    if (activePage === "rules") {
+      return (
+      <RulesUpload />
+    )
+  }
   };
 
 return (

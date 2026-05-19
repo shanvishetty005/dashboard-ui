@@ -13,10 +13,17 @@ import PieChart from "./echarts/PieChart";
 import CombinedChart from "./echarts/CombinedChart";
 import CandlestickChart from "./echarts/CandlestickChart";
 import HeatmapChart from "./echarts/HeatmapChart";
+import AlertTimelineChart from "./echarts/AlertTimelineChart";
+import SpikeDropChart from "./echarts/SpikeDropChart";
+import MovingAverageChart from "./echarts/MovingAverageChart";
+import MomentumChart from "./echarts/MomentumChart";
+import CumulativeVolumeChart from "./echarts/CumulativeVolumeChart";
+import DayRangeChart from "./echarts/DayRangeChart";
 import WidgetToolbar from "./WidgetToolbar";
 import MergeOverlay from "./MergeOverlay";
 import { chartRegistry } from "./chartRegistry";
 import { canMergeCharts, fuseCharts } from "./fusionEngine";
+import ChartInsightBadge from "./ChartInsightBadge";
 
 // Self-contained container-width hook (replaces WidthProvider HOC removed in rgl v2)
 function useMeasuredWidth() {
@@ -47,6 +54,8 @@ function ChartWorkspace({
   priceData = [],
   volumeData = [],
   tradeDistribution = [],
+  alerts = [],
+  stockSummary = {},
 
   darkMode,
 }) {
@@ -199,6 +208,40 @@ function ChartWorkspace({
           />
         );
 
+      case "alert-timeline":
+        return (
+          <AlertTimelineChart
+            priceData={priceData}
+            alerts={alerts}
+            darkMode={darkMode}
+          />
+        );
+
+      case "spike-drop":
+        return (
+          <SpikeDropChart alerts={alerts} darkMode={darkMode} />
+        );
+
+      case "moving-average":
+        return (
+          <MovingAverageChart priceData={priceData} darkMode={darkMode} />
+        );
+
+      case "momentum":
+        return (
+          <MomentumChart priceData={priceData} darkMode={darkMode} />
+        );
+
+      case "cumulative-volume":
+        return (
+          <CumulativeVolumeChart volumeData={volumeData} darkMode={darkMode} />
+        );
+
+      case "day-range":
+        return (
+          <DayRangeChart stockSummary={stockSummary} darkMode={darkMode} />
+        );
+
         case "candlestick":
   return (
     <CandlestickChart
@@ -212,7 +255,7 @@ case "heatmap":
     <HeatmapChart
       priceData={priceData}
       volumeData={volumeData}
-      alerts={[]}
+      alerts={alerts}
       darkMode={darkMode}
     />
   );
@@ -466,7 +509,8 @@ case "heatmap":
                 </div>
 
                 {/* CHART BODY */}
-                <div className="flex-1 min-h-0 p-2 overflow-y-auto overflow-x-hidden">
+                <div className="relative flex-1 min-h-0 p-2 overflow-y-auto overflow-x-hidden">
+                  <ChartInsightBadge insight={reg?.insight} darkMode={darkMode} />
                   {renderChart(widget)}
                 </div>
               </div>

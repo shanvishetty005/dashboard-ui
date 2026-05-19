@@ -6,7 +6,9 @@ import {
   getAlertsToday,
   getLatestAlerts,
   getAlertTypeCount,
+  getSymbols,
   getVolumeSpikeAlerts
+  
 } from "../utils/api.js";
 
 function Alert({
@@ -115,15 +117,6 @@ const fetchAlerts = async () => {
 
 
 
-      const uniqueSymbols = [
-  ...new Set(
-    rawAlerts
-      .map((a) => a.symbol)
-      .filter(Boolean)
-  )
-];
-
-setAllSymbols(uniqueSymbols);
 
     const alertData = rawAlerts.map(
       (alert) => {
@@ -313,6 +306,16 @@ setAllSymbols(uniqueSymbols);
   }
 };
 
+
+
+
+
+
+
+
+
+
+
 // =========================================
 // LOAD CONFIG EFFECT
 // =========================================
@@ -321,19 +324,41 @@ useEffect(() => {
 
   loadConfig();
 
-  const interval = setInterval(() => {
+}, []);
 
-    loadConfig();
+useEffect(() => {
 
-  }, 5000);
+  const loadSymbols = async () => {
 
-  return () => {
+    try {
 
-    clearInterval(interval);
+      const data = await getSymbols();
 
+      console.log("ALL SYMBOLS:", data);
+
+      if (Array.isArray(data)) {
+
+        const parsedSymbols = data.map(
+          (item) => item.symbol || item
+        );
+
+        setAllSymbols(parsedSymbols);
+      }
+
+    } catch (err) {
+
+      console.error(
+        "SYMBOL FETCH ERROR:",
+        err
+      );
+    }
   };
 
+  loadSymbols();
+
 }, []);
+
+
 
 // =========================================
 // FETCH ALERTS EFFECT
@@ -443,6 +468,9 @@ useEffect(() => {
       "Configuration Saved Successfully"
     );
 
+    // Reload config from backend to stay in sync
+    await loadConfig();
+
   } catch (err) {
 
     console.error(
@@ -479,20 +507,20 @@ const loadConfig = async () => {
     setConfig({
 
       spikeThreshold:
-        data.spikeThreshold || 50,
+        data.spikeThreshold ?? 50,
 
       dropThreshold:
-        data.dropThreshold || 10,
+        data.dropThreshold ?? 10,
 
       pumpThreshold:
-        data.pumpThreshold || 35,
+        data.pumpThreshold ?? 35,
 
       dumpThreshold:
-        data.dumpThreshold || 15,
+        data.dumpThreshold ?? 15,
 
 
       volumeThreshold:
-  data.volumeThreshold || 10000000,
+  data.volumeThreshold ?? 10000000,
 
 volumeEnabled:
   data.volumeEnabled ?? true,

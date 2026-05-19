@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import Plot from "react-plotly.js";
 
 function VolumeChart({
@@ -10,46 +11,27 @@ function VolumeChart({
     ? data
     : [];
 
-  // AGGREGATE VOLUME
-  const processVolume = (data) => {
-
+  // Aggregate by minute (memoized).
+  const { x, y } = useMemo(() => {
     const map = {};
-
-    data.forEach((d) => {
-
-      const time = new Date(d.time)
-        .toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-
-      if (!map[time]) {
-        map[time] = 0;
-      }
-
-      map[time] += d.volume;
-
-    });
-
-    return Object.keys(map).map((time) => ({
-
-      time,
-
-      volume: map[time],
-
-    }));
-  };
-
-  const processed =
-    processVolume(safeData);
-
-  const x = processed.map(
-    (d) => d.time
-  );
-
-  const y = processed.map(
-    (d) => d.volume
-  );
+    for (let i = 0; i < safeData.length; i++) {
+      const d = safeData[i];
+      if (!d) continue;
+      const time = new Date(d.time).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      map[time] = (map[time] || 0) + (Number(d.volume) || 0);
+    }
+    const keys = Object.keys(map);
+    const xs = new Array(keys.length);
+    const ys = new Array(keys.length);
+    for (let i = 0; i < keys.length; i++) {
+      xs[i] = keys[i];
+      ys[i] = map[keys[i]];
+    }
+    return { x: xs, y: ys };
+  }, [safeData]);
 
   // DYNAMIC CONFIG
   const getChartConfig = () => {
@@ -318,4 +300,4 @@ function VolumeChart({
   );
 }
 
-export default VolumeChart;
+export default memo(VolumeChart);

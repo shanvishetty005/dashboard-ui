@@ -13,6 +13,7 @@ const CATEGORY_META = {
   distribution: { label: "Distribution", icon: "◔" },
   advanced: { label: "Advanced", icon: "✦" },
   market: { label: "Market Structure", icon: "◈" },
+  alerts: { label: "Alerts", icon: "⚠" },
   fusion: { label: "Fusion", icon: "⛓" },
 };
 
@@ -45,9 +46,9 @@ function ChartPreview({ type, darkMode }) {
   const areaPath = `${linePath} L${w},${h} L0,${h} Z`;
 
   const accent =
-    type.startsWith("volume")
+    type.startsWith("volume") || type === "cumulative-volume"
       ? "#f59e0b"
-      : type.startsWith("price")
+      : type.startsWith("price") || type === "moving-average"
       ? "#06b6d4"
       : type === "pie"
       ? "#a855f7"
@@ -57,6 +58,14 @@ function ChartPreview({ type, darkMode }) {
       ? "#ef4444"
       : type === "heatmap"
       ? "#3b82f6"
+      : type === "alert-timeline"
+      ? "#10b981"
+      : type === "spike-drop"
+      ? "#f43f5e"
+      : type === "momentum"
+      ? "#8b5cf6"
+      : type === "day-range"
+      ? "#0ea5e9"
       : "#06b6d4";
 
   const stroke = accent;
@@ -64,6 +73,51 @@ function ChartPreview({ type, darkMode }) {
   const fillBottom = `${accent}00`;
 
   const renderBody = () => {
+    if (type === "price-line") {
+      // Clean line only — no area fill
+      return (
+        <g>
+          <path d={linePath} fill="none" stroke="#06b6d4" strokeWidth={2.5} strokeLinecap="round" />
+          {linePts.map((p, i) => (
+            <circle key={i} cx={p[0]} cy={p[1]} r={2} fill="#06b6d4" opacity={0.6} />
+          ))}
+        </g>
+      );
+    }
+
+    if (type === "price-area") {
+      // Gradient fill area
+      const gradId = `g-${type}`;
+      return (
+        <g>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#06b6d466" />
+              <stop offset="100%" stopColor="#06b6d400" />
+            </linearGradient>
+          </defs>
+          <path d={areaPath} fill={`url(#${gradId})`} />
+          <path d={linePath} fill="none" stroke="#06b6d4" strokeWidth={2} />
+        </g>
+      );
+    }
+
+    if (type === "volume-area") {
+      const gradId = `g-${type}`;
+      return (
+        <g>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#f59e0b55" />
+              <stop offset="100%" stopColor="#f59e0b00" />
+            </linearGradient>
+          </defs>
+          <path d={areaPath} fill={`url(#${gradId})`} />
+          <path d={linePath} fill="none" stroke="#f59e0b" strokeWidth={2} />
+        </g>
+      );
+    }
+
     if (type === "pie") {
       const cx = w / 2;
       const cy = h / 2;
@@ -185,6 +239,145 @@ function ChartPreview({ type, darkMode }) {
         <g>
           {bars}
           <path d={linePath} fill="none" stroke="#06b6d4" strokeWidth={2.5} />
+        </g>
+      );
+    }
+
+    if (type === "alert-timeline") {
+      // line with triangle markers (spikes up green, drops down red)
+      const gradId = `g-${type}`;
+      return (
+        <g>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#10b98155" />
+              <stop offset="100%" stopColor="#10b98100" />
+            </linearGradient>
+          </defs>
+          <path d={areaPath} fill={`url(#${gradId})`} />
+          <path d={linePath} fill="none" stroke="#10b981" strokeWidth={2} />
+          {/* Spike markers */}
+          <polygon points="60,20 55,30 65,30" fill="#22c55e" />
+          <polygon points="120,15 115,25 125,25" fill="#22c55e" />
+          {/* Drop markers */}
+          <polygon points="90,55 85,45 95,45" fill="#ef4444" />
+          <polygon points="180,60 175,50 185,50" fill="#ef4444" />
+        </g>
+      );
+    }
+
+    if (type === "spike-drop") {
+      // 4 colored bars side by side
+      const barData = [
+        { x: 30, h: 55, color: "#22c55e" },
+        { x: 80, h: 40, color: "#ef4444" },
+        { x: 130, h: 30, color: "#a855f7" },
+        { x: 180, h: 20, color: "#f59e0b" },
+      ];
+      return (
+        <g>
+          {barData.map((b, i) => (
+            <rect key={i} x={b.x} y={h - b.h - 4} width={30} height={b.h} rx={4} fill={b.color} opacity={0.85} />
+          ))}
+        </g>
+      );
+    }
+
+    if (type === "moving-average") {
+      // price line + smoother SMA line
+      const smaPath = linePts
+        .map((p, i) => {
+          const smoothY = i < 2 ? p[1] : (linePts[i-2][1] + linePts[i-1][1] + p[1]) / 3;
+          return i === 0 ? `M${p[0]},${smoothY}` : `L${p[0]},${smoothY}`;
+        })
+        .join(" ");
+      const gradId = `g-${type}`;
+      return (
+        <g>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#06b6d455" />
+              <stop offset="100%" stopColor="#06b6d400" />
+            </linearGradient>
+          </defs>
+          <path d={areaPath} fill={`url(#${gradId})`} />
+          <path d={linePath} fill="none" stroke="#06b6d4" strokeWidth={2} opacity={0.5} />
+          <path d={smaPath} fill="none" stroke="#f59e0b" strokeWidth={2.5} strokeDasharray="4 2" />
+        </g>
+      );
+    }
+
+    if (type === "momentum") {
+      // positive/negative bar chart
+      const cols = 12;
+      const cellW = w / cols;
+      const mid = h / 2;
+      return (
+        <g>
+          <line x1={0} x2={w} y1={mid} y2={mid} stroke="#475569" strokeWidth={0.5} strokeDasharray="3 2" />
+          {Array.from({ length: cols }, (_, i) => {
+            const val = (rand(i) - 0.5) * (h - 20);
+            const positive = val > 0;
+            return (
+              <rect
+                key={i}
+                x={i * cellW + 2}
+                y={positive ? mid - val : mid}
+                width={cellW - 4}
+                height={Math.abs(val)}
+                rx={2}
+                fill={positive ? "#22c55e" : "#ef4444"}
+                opacity={0.8}
+              />
+            );
+          })}
+        </g>
+      );
+    }
+
+    if (type === "cumulative-volume") {
+      // rising step/area chart
+      let cumY = h - 8;
+      const step = (h - 24) / points;
+      const cumPts = linePts.map((p, i) => {
+        cumY -= rand(i) * step;
+        return [p[0], Math.max(cumY, 8)];
+      });
+      const cumPath = cumPts.map((p, i) => (i === 0 ? `M${p[0]},${p[1]}` : `L${p[0]},${p[1]}`)).join(" ");
+      const cumArea = `${cumPath} L${w},${h} L0,${h} Z`;
+      const gradId = `g-${type}`;
+      return (
+        <g>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#f59e0b55" />
+              <stop offset="100%" stopColor="#f59e0b00" />
+            </linearGradient>
+          </defs>
+          <path d={cumArea} fill={`url(#${gradId})`} />
+          <path d={cumPath} fill="none" stroke="#f59e0b" strokeWidth={2.5} />
+        </g>
+      );
+    }
+
+    if (type === "day-range") {
+      // horizontal range bar with markers
+      const barY = h / 2;
+      const barH = 12;
+      const lx = 30, rx = w - 30;
+      return (
+        <g>
+          {/* range bar background */}
+          <rect x={lx} y={barY - barH/2} width={rx - lx} height={barH} rx={6} fill="#334155" opacity={0.5} />
+          {/* filled portion */}
+          <rect x={lx} y={barY - barH/2} width={(rx - lx) * 0.65} height={barH} rx={6} fill="#0ea5e9" opacity={0.7} />
+          {/* Low label */}
+          <text x={lx} y={barY - barH} fontSize={9} fill="#94a3b8" textAnchor="middle">Low</text>
+          {/* High label */}
+          <text x={rx} y={barY - barH} fontSize={9} fill="#94a3b8" textAnchor="middle">High</text>
+          {/* LTP marker */}
+          <circle cx={lx + (rx - lx) * 0.65} cy={barY} r={5} fill="#22c55e" stroke="#fff" strokeWidth={1.5} />
+          <text x={lx + (rx - lx) * 0.65} y={barY + barH + 12} fontSize={9} fill="#22c55e" textAnchor="middle">LTP</text>
         </g>
       );
     }

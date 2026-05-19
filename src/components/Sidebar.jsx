@@ -4,6 +4,7 @@ import {
   IconLayoutDashboard,
   IconActivityHeartbeat,
   IconAlertTriangle,
+  IconFileCode,
 
 } from "@tabler/icons-react";
 
@@ -32,6 +33,14 @@ import { motion } from "framer-motion";
       page: "alert",
       icon: <IconAlertTriangle size={22} />,
     },
+
+    {
+  label: "Rules",
+  page: "rules",
+  icon: <IconFileCode size={22} />,
+},
+
+    
   ];
 
   return (

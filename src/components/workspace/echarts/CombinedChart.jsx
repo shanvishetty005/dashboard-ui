@@ -1,20 +1,15 @@
 import React, { useState } from "react";
-
 import Plot from "react-plotly.js";
 
 function CombinedChart({
-
   priceData = [],
   volumeData = [],
-
   darkMode,
 }) {
 
   const [showInfo, setShowInfo] = useState(false);
 
-  // "both" = show all 4 axes (X1·Y1 + X2·Y2 overlapped)
-  // "price" = focus Price chart (X1·Y1 only); Volume axes hidden, bars dimmed
-  // "volume" = focus Volume chart (X2·Y2 only); Price axes hidden, line dimmed
+  // "both" = show all axes
   const [axisView, setAxisView] = useState("both");
 
   // =========================================
@@ -23,12 +18,12 @@ function CombinedChart({
 
   const safePrice =
     Array.isArray(priceData)
-      ? priceData.slice(-20)
+      ? priceData.slice(-10)
       : [];
 
   const safeVolume =
     Array.isArray(volumeData)
-      ? volumeData.slice(-20)
+      ? volumeData.slice(-10)
       : [];
 
   // =========================================
@@ -41,9 +36,7 @@ function CombinedChart({
 
     return new Date(time)
       .toLocaleTimeString([], {
-
         hour: "2-digit",
-
         minute: "2-digit",
       });
   };
@@ -77,6 +70,39 @@ function CombinedChart({
       (item) =>
         Number(item.volume || 0)
     );
+
+  // =========================================
+  // SPIKE & DROP DETECTION
+  // =========================================
+
+  const spikeX = [];
+  const spikeY = [];
+
+  const dropX = [];
+  const dropY = [];
+
+  for (let i = 1; i < priceY.length; i++) {
+
+    const prev = priceY[i - 1];
+    const curr = priceY[i];
+
+    if (!prev || !curr) continue;
+
+    const percent =
+      ((curr - prev) / prev) * 100;
+
+    // SPIKE
+if (percent >= 2) {
+  spikeX.push(priceX[i]);
+  spikeY.push(curr);
+}
+
+// DROP
+if (percent <= -2) {
+  dropX.push(priceX[i]);
+  dropY.push(curr);
+}
+  }
 
   // =========================================
   // MARKET INSIGHT LOGIC
@@ -165,7 +191,7 @@ function CombinedChart({
 
   const chartData = [
 
-    // PRICE LINE (X1, Y1)
+    // PRICE LINE
 
     {
       x: priceX,
@@ -179,7 +205,6 @@ function CombinedChart({
       name: "Price",
 
       line: {
-
         color:
           darkMode
             ? "#3b82f6"
@@ -194,14 +219,80 @@ function CombinedChart({
 
       hovertemplate:
         "<b>%{x}</b><br>" +
-        "Price: \u20B9%{y}<extra></extra>",
+        "Price: ₹%{y}<extra></extra>",
 
       xaxis: "x",
 
       yaxis: "y",
     },
 
-    // VOLUME BARS (X2, Y2)
+    // SPIKE MARKERS
+
+    {
+      x: spikeX,
+
+      y: spikeY,
+
+      type: "scatter",
+
+      mode: "markers",
+
+      name: "Spike",
+
+      marker: {
+        symbol: "triangle-up",
+        size: 14,
+        color: "#22c55e",
+
+        line: {
+          color: "#16a34a",
+          width: 1,
+        },
+      },
+
+      hovertemplate:
+        "<b>%{x}</b><br>" +
+        "Spike: ₹%{y}<extra></extra>",
+
+      xaxis: "x",
+
+      yaxis: "y",
+    },
+
+    // DROP MARKERS
+
+    {
+      x: dropX,
+
+      y: dropY,
+
+      type: "scatter",
+
+      mode: "markers",
+
+      name: "Drop",
+
+      marker: {
+        symbol: "triangle-down",
+        size: 14,
+        color: "#ef4444",
+
+        line: {
+          color: "#dc2626",
+          width: 1,
+        },
+      },
+
+      hovertemplate:
+        "<b>%{x}</b><br>" +
+        "Drop: ₹%{y}<extra></extra>",
+
+      xaxis: "x",
+
+      yaxis: "y",
+    },
+
+    // VOLUME BARS
 
     {
       x: volumeX,
@@ -259,7 +350,6 @@ function CombinedChart({
     size: 11,
   };
 
-  // Axis visibility driven by switcher
   const showPriceAxes = axisView !== "volume";
   const showVolumeAxes = axisView !== "price";
 
@@ -268,26 +358,33 @@ function CombinedChart({
     autosize: true,
 
     margin: {
-
       l: showPriceAxes ? 70 : 30,
-
       r: showVolumeAxes ? 70 : 30,
-
       t: showVolumeAxes ? 40 : 20,
-
       b: showPriceAxes ? 50 : 25,
     },
 
-    paper_bgcolor:
-      "transparent",
+    paper_bgcolor: "transparent",
 
-    plot_bgcolor:
-      "transparent",
+    plot_bgcolor: "transparent",
 
-    hovermode:
-      "x unified",
+    hovermode: "x unified",
 
-    showlegend: false,
+    showlegend: true,
+
+    legend: {
+      orientation: "h",
+      x: 1,
+      xanchor: "right",
+      y: 1.15,
+
+      font: {
+        color:
+          darkMode
+            ? "#e2e8f0"
+            : "#1e293b",
+      },
+    },
 
     bargap: 0.25,
 
@@ -298,7 +395,7 @@ function CombinedChart({
           : "#334155",
     },
 
-    // X1 (Price chart X-axis) — bottom
+    // X1
     xaxis: {
 
       visible: showPriceAxes,
@@ -313,42 +410,16 @@ function CombinedChart({
 
       tickfont: axisFont,
 
-      title: showPriceAxes
-        ? {
-            text: "X1 \u2014 Time",
-            font: {
-              color:
-                darkMode
-                  ? "#60a5fa"
-                  : "#2563eb",
-              size: 11,
-            },
-          }
-        : undefined,
-
       linecolor:
         darkMode
           ? "rgba(96,165,250,0.4)"
           : "rgba(37,99,235,0.4)",
     },
 
-    // Y1 (Price chart Y-axis) — left
+    // Y1
     yaxis: {
 
       visible: showPriceAxes,
-
-      title: showPriceAxes
-        ? {
-            text: "Y1 \u2014 Price (\u20B9)",
-            font: {
-              color:
-                darkMode
-                  ? "#60a5fa"
-                  : "#2563eb",
-              size: 12,
-            },
-          }
-        : undefined,
 
       showgrid: showPriceAxes,
 
@@ -358,7 +429,7 @@ function CombinedChart({
 
       tickfont: axisFont,
 
-      tickprefix: showPriceAxes ? "\u20B9 " : "",
+      tickprefix: showPriceAxes ? "₹ " : "",
 
       linecolor:
         darkMode
@@ -366,7 +437,7 @@ function CombinedChart({
           : "rgba(37,99,235,0.4)",
     },
 
-    // X2 (Volume chart X-axis) — top, overlays X1
+    // X2
     xaxis2: {
 
       visible: showVolumeAxes,
@@ -385,26 +456,13 @@ function CombinedChart({
 
       tickfont: axisFont,
 
-      title: showVolumeAxes
-        ? {
-            text: "X2 \u2014 Time",
-            font: {
-              color:
-                darkMode
-                  ? "#fbbf24"
-                  : "#d97706",
-              size: 11,
-            },
-          }
-        : undefined,
-
       linecolor:
         darkMode
           ? "rgba(251,191,36,0.4)"
           : "rgba(217,119,6,0.4)",
     },
 
-    // Y2 (Volume chart Y-axis) — right, overlays Y1
+    // Y2
     yaxis2: {
 
       visible: showVolumeAxes,
@@ -412,19 +470,6 @@ function CombinedChart({
       overlaying: "y",
 
       side: "right",
-
-      title: showVolumeAxes
-        ? {
-            text: "Y2 \u2014 Volume",
-            font: {
-              color:
-                darkMode
-                  ? "#fbbf24"
-                  : "#d97706",
-              size: 12,
-            },
-          }
-        : undefined,
 
       showgrid: false,
 
@@ -453,7 +498,6 @@ function CombinedChart({
           : "#cbd5e1",
 
       font: {
-
         color:
           darkMode
             ? "#ffffff"
@@ -492,8 +536,6 @@ function CombinedChart({
 
         <div className="flex items-start justify-between">
 
-          {/* LEFT */}
-
           <div>
 
             <h2
@@ -528,8 +570,6 @@ function CombinedChart({
 
           </div>
 
-          {/* SIGNAL + INFO */}
-
           <div className="flex items-center gap-2">
 
             <div
@@ -561,321 +601,9 @@ function CombinedChart({
               {signal}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowInfo((v) => !v)}
-              aria-label="Chart information"
-              title="What does this chart mean?"
-              className={`
-                w-9
-                h-9
-                rounded-full
-                flex
-                items-center
-                justify-center
-                text-sm
-                font-semibold
-                border
-                transition-all
-                duration-200
-
-                ${
-                  showInfo
-                    ? darkMode
-                      ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40"
-                      : "bg-cyan-100 text-cyan-700 border-cyan-300"
-                    : darkMode
-                      ? "bg-slate-800/60 text-slate-300 border-slate-700 hover:bg-slate-800"
-                      : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"
-                }
-              `}
-            >
-              i
-            </button>
-
           </div>
 
         </div>
-
-        {/* INSIGHT */}
-
-        <div
-          className={`
-            mt-5
-            rounded-2xl
-            p-4
-            border
-
-            ${
-              darkMode
-                ? `
-                  bg-slate-900/60
-                  border-cyan-500/10
-                `
-                : `
-                  bg-slate-50
-                  border-slate-200
-                `
-            }
-          `}
-        >
-
-          <h3
-            className={`
-              text-sm
-              font-semibold
-              mb-1
-
-              ${
-                darkMode
-                  ? "text-white"
-                  : "text-slate-900"
-              }
-            `}
-          >
-            AI Market Insight
-          </h3>
-
-          <p
-            className={`
-              text-sm
-
-              ${
-                darkMode
-                  ? "text-slate-400"
-                  : "text-slate-500"
-              }
-            `}
-          >
-            {insight}
-          </p>
-
-        </div>
-
-        {/* INFO PANEL (toggle via "i") */}
-
-        {showInfo && (
-          <div
-            className={`
-              mt-4
-              rounded-2xl
-              p-4
-              border
-
-              ${
-                darkMode
-                  ? "bg-cyan-500/5 border-cyan-500/20"
-                  : "bg-cyan-50 border-cyan-200"
-              }
-            `}
-          >
-
-            <div className="flex items-start justify-between gap-3 mb-3">
-              <h3
-                className={`
-                  text-sm
-                  font-semibold
-
-                  ${
-                    darkMode
-                      ? "text-white"
-                      : "text-slate-900"
-                  }
-                `}
-              >
-                How to read this chart
-              </h3>
-
-              <button
-                type="button"
-                onClick={() => setShowInfo(false)}
-                className={`
-                  text-xs
-                  font-medium
-
-                  ${
-                    darkMode
-                      ? "text-slate-400 hover:text-slate-200"
-                      : "text-slate-500 hover:text-slate-800"
-                  }
-                `}
-              >
-                Hide
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-
-              <div
-                className={`
-                  rounded-xl
-                  p-3
-                  border
-
-                  ${
-                    darkMode
-                      ? "bg-slate-900/50 border-slate-700/50"
-                      : "bg-white border-slate-200"
-                  }
-                `}
-              >
-                <p
-                  className={`
-                    uppercase
-                    tracking-wider
-                    font-semibold
-                    mb-1
-
-                    ${
-                      darkMode
-                        ? "text-slate-400"
-                        : "text-slate-500"
-                    }
-                  `}
-                >
-                  X Axis
-                </p>
-                <p
-                  className={
-                    darkMode
-                      ? "text-slate-200"
-                      : "text-slate-800"
-                  }
-                >
-                  Time (last 20 ticks). Each label is the timestamp of a market sample.
-                </p>
-              </div>
-
-              <div
-                className={`
-                  rounded-xl
-                  p-3
-                  border
-
-                  ${
-                    darkMode
-                      ? "bg-slate-900/50 border-slate-700/50"
-                      : "bg-white border-slate-200"
-                  }
-                `}
-              >
-                <p
-                  className={`
-                    uppercase
-                    tracking-wider
-                    font-semibold
-                    mb-1
-
-                    ${
-                      darkMode
-                        ? "text-blue-300"
-                        : "text-blue-700"
-                    }
-                  `}
-                >
-                  Top Y Axis &mdash; Price (&#8377;)
-                </p>
-                <p
-                  className={
-                    darkMode
-                      ? "text-slate-200"
-                      : "text-slate-800"
-                  }
-                >
-                  Last traded price per tick. Rising line = upward momentum.
-                </p>
-              </div>
-
-              <div
-                className={`
-                  rounded-xl
-                  p-3
-                  border
-
-                  ${
-                    darkMode
-                      ? "bg-slate-900/50 border-slate-700/50"
-                      : "bg-white border-slate-200"
-                  }
-                `}
-              >
-                <p
-                  className={`
-                    uppercase
-                    tracking-wider
-                    font-semibold
-                    mb-1
-
-                    ${
-                      darkMode
-                        ? "text-amber-300"
-                        : "text-amber-700"
-                    }
-                  `}
-                >
-                  Bottom Y Axis &mdash; Volume
-                </p>
-                <p
-                  className={
-                    darkMode
-                      ? "text-slate-200"
-                      : "text-slate-800"
-                  }
-                >
-                  Shares traded per tick. Tall bars = high participation / conviction.
-                </p>
-              </div>
-
-            </div>
-
-            <div
-              className={`
-                mt-3
-                rounded-xl
-                p-3
-                border
-                text-xs
-                leading-relaxed
-
-                ${
-                  darkMode
-                    ? "bg-slate-900/40 border-slate-700/50 text-slate-300"
-                    : "bg-white border-slate-200 text-slate-700"
-                }
-              `}
-            >
-              <p
-                className={`
-                  font-semibold
-                  mb-1
-
-                  ${
-                    darkMode
-                      ? "text-white"
-                      : "text-slate-900"
-                  }
-                `}
-              >
-                How the fusion helps decisions
-              </p>
-              <ul className="space-y-1 list-disc pl-4">
-                <li>
-                  <span className="text-emerald-400 font-semibold">Bullish</span>: price &uarr; with volume &uarr; &mdash; trend has conviction.
-                </li>
-                <li>
-                  <span className="text-rose-400 font-semibold">Bearish</span>: price &darr; with volume &uarr; &mdash; active selling pressure.
-                </li>
-                <li>
-                  <span className="text-yellow-400 font-semibold">Weak Bullish</span>: price &uarr; with volume &darr; &mdash; rally lacks support, treat with caution.
-                </li>
-                <li>
-                  <span className="text-yellow-400 font-semibold">Weak Bearish</span>: price &darr; with volume &darr; &mdash; drift, low participation.
-                </li>
-              </ul>
-            </div>
-
-          </div>
-        )}
 
       </div>
 
@@ -901,9 +629,7 @@ function CombinedChart({
           }}
 
           style={{
-
             width: "100%",
-
             height: "420px",
           }}
         />

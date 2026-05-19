@@ -87,33 +87,54 @@ function HeatmapChart({
     "Alerts",
   ];
 
-  const heatData = [];
-
-  sortedHours.forEach((hour, xIndex) => {
-
-    heatData.push([
-      xIndex,
-      0,
-      Number(hourMap[hour].volume.toFixed(2)),
-    ]);
-
-    heatData.push([
-      xIndex,
-      1,
-      Number(hourMap[hour].volatility.toFixed(2)),
-    ]);
-
-    heatData.push([
-      xIndex,
-      2,
-      Number(hourMap[hour].alerts),
-    ]);
+  // Build one normalized intensity (0..1) per cell so volume (billions),
+  // volatility (decimals) and alerts (small ints) map onto a comparable
+  // colour scale. The tooltip / cell label still shows the real raw value.
+  const rowMax = { volume: 1, volatility: 1, alerts: 1 };
+  sortedHours.forEach((hour) => {
+    const m = hourMap[hour];
+    if (m.volume > rowMax.volume) rowMax.volume = m.volume;
+    if (m.volatility > rowMax.volatility) rowMax.volatility = m.volatility;
+    if (m.alerts > rowMax.alerts) rowMax.alerts = m.alerts;
   });
 
-  const maxValue = Math.max(
-    ...heatData.map((d) => d[2]),
-    1
-  );
+  // Compact formatter for the cell label so "7968536950860" doesn't render
+  // overflowing the cell.
+  const fmtCompact = (n) => {
+    const v = Number(n) || 0;
+    const a = Math.abs(v);
+    if (a >= 1e9) return (v / 1e9).toFixed(1) + "B";
+    if (a >= 1e6) return (v / 1e6).toFixed(1) + "M";
+    if (a >= 1e3) return (v / 1e3).toFixed(1) + "K";
+    if (a < 10) return v.toFixed(2);
+    return String(Math.round(v));
+  };
+
+  // ECharts heatmap data items: [x, y, intensity, { rawValue, rawLabel }]
+  const heatData = [];
+  sortedHours.forEach((hour, xIndex) => {
+    const m = hourMap[hour];
+
+    heatData.push({
+      value: [xIndex, 0, Number((m.volume / rowMax.volume).toFixed(3))],
+      raw: m.volume,
+      label: fmtCompact(m.volume),
+    });
+
+    heatData.push({
+      value: [xIndex, 1, Number((m.volatility / rowMax.volatility).toFixed(3))],
+      raw: m.volatility,
+      label: m.volatility.toFixed(2),
+    });
+
+    heatData.push({
+      value: [xIndex, 2, Number((m.alerts / rowMax.alerts).toFixed(3))],
+      raw: m.alerts,
+      label: String(m.alerts),
+    });
+  });
+
+  const maxValue = 1;
 
   // =========================================
   // PEAK HOUR
@@ -166,17 +187,16 @@ function HeatmapChart({
 
         const xIndex = params.value[0];
         const yIndex = params.value[1];
-        const value = params.value[2];
+        const intensity = params.value[2];
+        const raw = params.data?.raw;
+        const rawLabel = params.data?.label;
 
         return `
           <div style="padding:8px">
-            <strong>
-              ${yLabels[yIndex] || "Metric"}
-            </strong>
-            <br/>
-            Time: ${xLabels[xIndex] || "--"}
-            <br/>
-            Intensity: ${value || 0}
+            <strong>${yLabels[yIndex] || "Metric"}</strong>
+            <br/>Time: ${xLabels[xIndex] || "--"}
+            <br/>Value: ${rawLabel ?? raw ?? 0}
+            <br/>Intensity: ${(intensity * 100).toFixed(0)}%
           </div>
         `;
       },
@@ -304,6 +324,10 @@ function HeatmapChart({
         label: {
 
           show: true,
+
+          // Show the compact raw value (e.g. "7.9B", "0.51", "3") so cells
+          // are readable instead of showing the normalized intensity.
+          formatter: (p) => p.data?.label ?? p.value?.[2] ?? "",
 
           color: darkMode
             ? "#ffffff"
